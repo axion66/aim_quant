@@ -46,7 +46,8 @@ def get_context(args, device, price_only):
         frame = align(bars, news[news.ticker.eq(ticker)], start=days[0], end=days[-1])
         if frame.close.isna().any():
             raise ValueError("Supply valid OHLCV for every one of the last 100 completed sessions")
-        embeddings, _ = embed(frame.digest, device, args.batch_size)
+        bundled = args.run / "finbert"
+        embeddings, _ = embed(frame.digest, device, args.batch_size, bundled if bundled.is_dir() else None)
         return Panel.from_frame(frame, embeddings), len(frame) - 1
     if args.news:
         raise ValueError("--news goes with --prices. Prepared panels already include their news.")

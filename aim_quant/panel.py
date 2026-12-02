@@ -92,11 +92,11 @@ def align(bars, news, start=None, end=None):
 
 
 @torch.inference_mode()
-def embed(digests, device, batch_size):
+def embed(digests, device, batch_size, snapshot=None):
     labels = sorted({s for s in digests if s})
     if not labels:
         return {}, 0
-    name, opts = model_source("finbert")
+    name, opts = (str(snapshot), {"local_files_only": True}) if snapshot else model_source("finbert")
     tokenizer = AutoTokenizer.from_pretrained(name, **opts)
     model = AutoModel.from_pretrained(name, add_pooling_layer=False, use_safetensors=True, **opts).eval().to(device)
     result = {}

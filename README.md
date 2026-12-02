@@ -2,9 +2,29 @@
 
 At the regular US equity close, predict whether adjusted close will be higher in 1, 5 and 10 trading sessions. Every forecast consumes exactly 100 consecutive completed sessions. An unchanged price belongs to the flat-or-down class.
 
+## Completed cloud experiment
+
+The hosted CPU run fitted both models on **NFLX, QCOM, PFE and CAT**. There were 1,572 training windows, 456 validation windows and 916 held-out windows per horizon. Holdout forecast closes ranged from July 1, 2019 to May 27, 2020, with labels through June 10. Both models selected epoch 1 of 3. [Cloud run](https://github.com/axion66/aim_quant/actions/runs/46933440262) · [Weights and interactive report](https://github.com/axion66/aim_quant/releases/tag/pilot-2020-v1)
+
+| Sessions | News + prices AUROC | Price-only AUROC | News + prices Brier | Price-only Brier | Training-prior Brier |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 0.477 | 0.504 | 0.2574 | 0.2560 | 0.2521 |
+| 5 | 0.470 | 0.487 | 0.2542 | 0.2515 | 0.2518 |
+| 10 | 0.471 | 0.517 | 0.2524 | 0.2521 | 0.2511 |
+
+The model with news scored worse than the retrained price-only model at all three horizons on both measures. AUROC rewards higher values and Brier rewards lower values. A time-constant prior has AUROC 0.500 at each horizon.
+
+Each stock has 865 valid bars. After session alignment and within-day deduplication there are 2,732 NFLX headlines on 735 sessions, 1,493 QCOM headlines on 536 sessions, 1,293 PFE headlines on 589 sessions and 974 CAT headlines on 394 sessions. Of 6,532 extracted records, 6,495 had only a date or a midnight stamp, including all training-period records. This is primarily a test of **daily** alignment. An initial coverage check showed little or no training text for AAPL, MSFT and JPM, partial coverage for XOM, and no NVDA file in the price archive.
+
+The multimodal model contains **113,171,332 parameters**, including 108,891,648 frozen FinBERT parameters and 4,279,684 forecaster parameters. AdamW updates 870,148 parameters. Together the model parameters occupy about 432 MiB at FP32. The supervised training process loads only the forecaster and precomputed embeddings. The hosted run did not measure A100 peak memory.
+
+After unzipping the release's `forecast-model.zip`, use `--run model` for raw-price inference. It includes the trained forecaster, the original pinned FinBERT snapshot, tokenizer and notices. The raw-data path can run fully offline once Python dependencies are installed.
+
 ## Run the experiment
 
 Use Python 3.11. On an A100, install the CUDA build of PyTorch appropriate for the driver first. The same experiment runs on CPU. From the repository root:
+
+On an allocated A100 with dependencies installed, `bash scripts/train_a100.sh` runs the full three-epoch experiment and ablation, records device name and peak CUDA memory, and generates the interactive report.
 
 ```bash
 python3.11 -m venv .venv
@@ -26,6 +46,8 @@ python -m aim_quant.predict --run experiment/runs/fusion --prepared experiment/d
 ```
 
 For a local live visualizer, run `tensorboard --logdir runs` in a second terminal and open the URL it prints. Follow step-level training loss, epoch training and validation loss, and validation AUROC, Brier score and balanced accuracy at each horizon.
+
+For an offline visualizer after training, run `python -m aim_quant.report --runs experiment/runs --out forecast-report.html` on the downloaded artifact, then open the HTML file in a browser. Select the model, ticker and horizon to inspect training curves, held-out probabilities and per-stock scores.
 
 ## Data and timestamps
 

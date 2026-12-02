@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Stock forecast experiment</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #f6f7f1;
+        color: #182b25;
+        font:
+          16px/1.5 "Inter",
+          "Helvetica Neue",
+          Arial,
+          sans-serif;
+      }
+      main {
+        max-width: 1080px;
+        margin: auto;
+        padding: 46px 30px 64px;
+      }
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: clamp(30px, 5vw, 52px);
+        letter-spacing: -0.045em;
+        line-height: 1.05;
+      }
+      h2 {
+        font-size: 23px;
+        letter-spacing: -0.02em;
+        margin-bottom: 3px;
+      }
+      .muted {
+        color: #49635b;
+      }
+      .controls {
+        display: flex;
+        gap: 20px;
+        flex-wrap: wrap;
+        margin: 26px 0 18px;
+      }
+      label {
+        display: grid;
+        gap: 4px;
+        font-size: 13px;
+        font-weight: 650;
+      }
+      select {
+        font: inherit;
+        font-size: 15px;
+        min-width: 120px;
+        border: 1px solid #8da69b;
+        background: white;
+        color: #182b25;
+        border-radius: 4px;
+        padding: 7px;
+      }
+      section {
+        margin-top: 30px;
+        border-top: 1px solid #bccac1;
+        padding-top: 18px;
+      }
+      .pairs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 26px;
+      }
+      .legend {
+        display: flex;
+        gap: 18px;
+        flex-wrap: wrap;
+        font-size: 14px;
+        margin: 9px 0 0;
+      }
+      .sw {
+        width: 17px;
+        height: 3px;
+        display: inline-block;
+        vertical-align: middle;
+        margin-right: 4px;
+        background: var(--c);
+      }
+      svg {
+        width: 100%;
+        height: auto;
+        display: block;
+        background: white;
+        border: 1px solid #d9e0d9;
+        border-radius: 3px;
+        margin-top: 10px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 12px 0 0;
+        font-size: 15px;
+      }
+      td,
+      th {
+        padding: 9px 5px;
+        text-align: right;
+        border-bottom: 1px solid #d1ddd2;
+      }
+      td:first-child,
+      th:first-child {
+        text-align: left;
+      }
+      th {
+        font-size: 13px;
+      }
+      #status {
+        margin: 9px 0;
+      }
+      .foot {
+        font-size: 13px;
+        margin-top: 20px;
+        color: #49635b;
+      }
+      @media (max-width: 700px) {
+        main {
+          padding: 26px 15px;
+        }
+        .pairs {
+          grid-template-columns: 1fr;
+          gap: 0;
+        }
+        .controls {
+          gap: 10px;
+        }
+        td,
+        th {
+          padding: 8px 3px;
+          font-size: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Stock forecast experiment</h1>
+      <p id="status" class="muted"></p>
+      <div class="controls">
+        <label>Model<select id="model"></select></label
+        ><label
+          >Forecast horizon<select id="h">
+            <option value="1">1 session</option>
+            <option value="5">5 sessions</option>
+            <option value="10">10 sessions</option>
+          </select></label
+        ><label>Stock<select id="ticker"></select></label>
+      </div>
+      <div class="pairs">
+        <section>
+          <h2>Training history</h2>
+          <p class="muted">
+            Binary cross-entropy by epoch, across all horizons.
+          </p>
+          <div class="legend">
+            <span><i class="sw" style="--c: #206a52"></i>Train</span
+            ><span><i class="sw" style="--c: #b45e33"></i>Validation</span>
+          </div>
+          <svg
+            id="loss"
+            role="img"
+            aria-label="Training and validation cross-entropy by epoch"
+            viewBox="0 0 520 250"
+          ></svg>
+        </section>
+        <section>
+          <h2>Holdout scores</h2>
+          <p id="testlabel" class="muted"></p>
+          <table>
+            <thead>
+              <tr>
+                <th>Stock</th>
+                <th>Accuracy</th>
+                <th>Bal. acc.</th>
+                <th>AUROC</th>
+                <th>Brier</th>
+              </tr>
+            </thead>
+            <tbody id="scores"></tbody>
+          </table>
+        </section>
+      </div>
+      <section>
+        <h2>Probability of an increase</h2>
+        <p class="muted">
+          Each point uses the preceding 100 trading sessions. The gray line
+          marks the 0.5 direction threshold.
+        </p>
+        <div class="legend">
+          <span><i class="sw" style="--c: #206a52"></i>Forecast</span
+          ><span
+            ><i class="sw" style="--c: #b45e33"></i>Observed up rate over the
+            last 20 matured forecasts</span
+          >
+        </div>
+        <svg
+          id="prob"
+          role="img"
+          aria-label="Forecast probabilities and trailing observed rate by date"
+          viewBox="0 0 1040 260"
+        ></svg>
+      </section>
+      <p class="foot">
+        Metrics use adjusted close. Ties count as flat or down. Lower Brier
+        scores indicate smaller probability errors. The prior uses the fraction
+        of training labels that rose at each horizon.
+      </p>
+    </main>
+    <script id="run-data" type="application/json">
+      __EXPERIMENT_DATA__
+    </script>
+    <script>
+      const runs = JSON.parse(document.getElementById("run-data").textContent),
+        $ = (id) => document.getElementById(id);
+      const green = "#206a52",
+        rust = "#b45e33",
+        ink = "#587067",
+        ns = "http://www.w3.org/2000/svg";
+      const opt = (el, v, t) => el.add(new Option(t, v));
+      for (const [name, r] of Object.entries(runs))
+        opt(
+          $("model"),
+          name,
+          r.experiment.variant === "multimodal"
+            ? "Prices + news"
+            : "Prices only",
+        );
+      function mark(svg, type, attributes, content = "") {
+        const e = document.createElementNS(ns, type);
+        for (const [key, v] of Object.entries(attributes))
+          e.setAttribute(key, v);
+        e.textContent = content;
+        svg.append(e);
+        return e;
+      }
+      function plot(id, series, labels, lo, hi, threshold) {
+        const svg = $(id),
+          w = svg.viewBox.baseVal.width,
+          h = svg.viewBox.baseVal.height,
+          margin = { l: 52, r: 22, t: 20, b: 34 };
+        svg.replaceChildren();
+        const n = labels.length,
+          x = (i) =>
+            margin.l + ((w - margin.l - margin.r) * i) / Math.max(1, n - 1),
+          y = (v) =>
+            h - margin.b - ((v - lo) / (hi - lo)) * (h - margin.t - margin.b);
+        const text = (px, py, v, anchor = "middle") =>
+          mark(
+            svg,
+            "text",
+            {
+              x: px,
+              y: py,
+              "text-anchor": anchor,
+              fill: ink,
+              "font-size": 13,
+              "font-family": "Arial",
+            },
+            v,
+          );
+        for (let k = 0; k < 5; k++) {
+          const v = lo + ((hi - lo) * k) / 4;
+          mark(svg, "line", {
+            x1: margin.l,
+            y1: y(v),
+            x2: w - margin.r,
+            y2: y(v),
+            stroke: "#e1e7e1",
+          });
+          text(margin.l - 7, y(v) + 4, v.toFixed(2), "end");
+        }
+        if (threshold !== null)
+          mark(svg, "line", {
+            x1: margin.l,
+            y1: y(threshold),
+            x2: w - margin.r,
+            y2: y(threshold),
+            stroke: "#80918a",
+            "stroke-dasharray": "5 4",
+          });
+        const indices = Array.from(
+          new Set([0, Math.floor((n - 1) / 2), n - 1]),
+        );
+        for (const i of indices)
+          text(
+            x(i),
+            h - 10,
+            labels[i],
+            i === 0 ? "start" : i === n - 1 ? "end" : "middle",
+          );
+        for (const [values, color] of series) {
+          const pts = values
+            .map((v, i) => (v === null ? null : x(i) + "," + y(v)))
+            .filter(Boolean);
+          mark(svg, "polyline", {
+            points: pts.join(" "),
+            fill: "none",
+            stroke: color,
+            "stroke-width": 2.4,
+            "stroke-linejoin": "round",
+          });
+          if (n <= 12)
+            values.forEach((v, i) =>
+              mark(svg, "circle", { cx: x(i), cy: y(v), r: 3.5, fill: color }),
+            );
+        }
+      }
+      function render() {
+        const r = runs[$("model").value],
+          exp = r.experiment,
+          h = Number($("h").value),
+          syms = Object.keys(r.test.by_ticker).sort();
+        if (
+          syms.join() !==
+          Array.from($("ticker").options)
+            .map((o) => o.value)
+            .join()
+        ) {
+          $("ticker").replaceChildren();
+          for (const t of syms) opt($("ticker"), t, t);
+        }
+        $("status").textContent =
+          exp.splits.train.origins.toLocaleString() +
+          " training windows · " +
+          exp.splits.val.origins.toLocaleString() +
+          " validation windows · " +
+          exp.splits.test.origins.toLocaleString() +
+          " test windows · selected epoch " +
+          exp.best_epoch;
+        $("testlabel").textContent =
+          exp.splits.test.first_origin +
+          " to " +
+          exp.splits.test.last_origin +
+          " forecast closes";
+        const tr = r.history.map((x) => x.train_bce),
+          va = r.history.map((x) => x.val_bce);
+        let lo = Math.min(...tr, ...va) - 0.002,
+          hi = Math.max(...tr, ...va) + 0.002;
+        plot(
+          "loss",
+          [
+            [tr, green],
+            [va, rust],
+          ],
+          r.history.map((x) => "Epoch " + x.epoch),
+          lo,
+          hi,
+          null,
+        );
+        const cells = (name, v) => [
+          name,
+          (100 * v.accuracy).toFixed(1) + "%",
+          v.balanced_accuracy === null
+            ? "—"
+            : (100 * v.balanced_accuracy).toFixed(1) + "%",
+          v.auroc === null ? "—" : v.auroc.toFixed(3),
+          v.brier.toFixed(3),
+        ];
+        const rows = [
+          cells("All stocks", r.test.model[h]),
+          cells("Train prior", r.test.train_prior[h]),
+          ...syms.map((t) => cells(t, r.test.by_ticker[t][h])),
+        ];
+        $("scores").replaceChildren();
+        for (const row of rows) {
+          const e = document.createElement("tr");
+          for (const v of row) {
+            const c = document.createElement("td");
+            c.textContent = v;
+            e.append(c);
+          }
+          $("scores").append(e);
+        }
+        const pred = r.predictions.filter(
+            (v) => v[0] === $("ticker").value && v[2] === h,
+          ),
+          observed = pred.map((v, i) =>
+            i < h + 19
+              ? null
+              : pred
+                  .slice(i - h - 19, i - h + 1)
+                  .reduce((a, b) => a + b[4], 0) / 20,
+          );
+        plot(
+          "prob",
+          [
+            [pred.map((v) => v[3]), green],
+            [observed, rust],
+          ],
+          pred.map((v) => v[1]),
+          0,
+          1,
+          0.5,
+        );
+      }
+      for (const id of ["model", "h", "ticker"])
+        $(id).addEventListener("change", render);
+      render();
+    </script>
+  </body>
+</html>
