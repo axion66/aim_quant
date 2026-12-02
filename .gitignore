@@ -1,0 +1,9 @@
+.venv/
+.cache/
+__pycache__/
+.pytest_cache/
+*.egg-info/
+data/
+runs/
+models/
+.DS_Store
