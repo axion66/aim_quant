@@ -14,7 +14,7 @@ python -m aim_quant.download
 python -m aim_quant.panel
 python -m aim_quant.train --run runs/fusion --epochs 3
 python -m aim_quant.train --run runs/prices --price-only --epochs 3
-python -m aim_quant.predict --run runs/fusion --ticker NVDA
+python -m aim_quant.predict --run runs/fusion --ticker QCOM
 ```
 
 To run on GitHub's hosted CPU, open **Actions → Stock and news experiment → Run workflow**. The run log shows each epoch. The summary compares holdout results. The downloadable artifact contains both fitted checkpoints, per-ticker forecasts, the prepared panel and TensorBoard logs. Artifacts are retained for 30 days. To retrieve a run into a fresh directory:
@@ -22,14 +22,14 @@ To run on GitHub's hosted CPU, open **Actions → Stock and news experiment → 
 ```bash
 gh run download RUN_ID -n stock-forecast-experiment -D experiment
 tensorboard --logdir experiment/runs
-python -m aim_quant.predict --run experiment/runs/fusion --prepared experiment/data/prepared --ticker NVDA
+python -m aim_quant.predict --run experiment/runs/fusion --prepared experiment/data/prepared --ticker QCOM
 ```
 
 For a local live visualizer, run `tensorboard --logdir runs` in a second terminal and open the URL it prints. Follow step-level training loss, epoch training and validation loss, and validation AUROC, Brier score and balanced accuracy at each horizon.
 
 ## Data and timestamps
 
-The default universe is NVDA, NFLX, PFE and CAT. These names have company-tagged news in the training years and span semiconductors, entertainment, pharmaceuticals and industrials. The price archive supplies raw OHLCV and adjusted closes. The original Benzinga news archive preserves the publisher's timezone offset when present. The two archives total about 810 MB. Data and base-model downloads are cached. News text stays in the local extraction. Source IDs, revisions, file hashes and selection parameters are written to `data/raw/source.json`.
+The default universe is QCOM, NFLX, PFE and CAT. These names have company-tagged news in the training years and span semiconductors, entertainment, pharmaceuticals and industrials. The price archive supplies raw OHLCV and adjusted closes. The original Benzinga news archive preserves the publisher's timezone offset when present. The two archives total about 810 MB. Data and base-model downloads are cached. News text stays in the local extraction. Source IDs, revisions, file hashes and selection parameters are written to `data/raw/source.json`.
 
 The downloader reads the selected ticker CSVs from the price ZIP and streams the headline CSV in chunks. To reuse the original archives, pass `--price-zip PATH --news-file PATH`. Set `--tickers`, `--start`, and `--end` to change the scope. The default bar period is 2017-01-03 through 2020-06-10. Review the original data terms for reuse. FNSPID publishes under CC BY-NC 4.0 and the headline archive identifies Benzinga as the rights holder. [Price archive](https://huggingface.co/datasets/Zihan1004/FNSPID) · [Headline archive](https://www.kaggle.com/datasets/miguelaenlle/massive-stock-news-analysis-db-for-nlpbacktests)
 
@@ -46,8 +46,8 @@ Training labels mature by 2018-12-31. Validation origins start after that date a
 ## Forecast with fresh data
 
 ```bash
-python -m aim_quant.predict --run runs/fusion --ticker NVDA --prices new_prices.csv --news new_news.csv
-python -m aim_quant.predict --run runs/fusion --ticker NVDA --prices new_prices.csv
+python -m aim_quant.predict --run runs/fusion --ticker QCOM --prices new_prices.csv --news new_news.csv
+python -m aim_quant.predict --run runs/fusion --ticker QCOM --prices new_prices.csv
 ```
 
 Use one row per completed session with columns `ticker,date,open,high,low,close,adj_close,volume`. Supply the most recent 100 consecutive sessions or more. A new closing bar advances the window by one session. Both the price features and label use split-consistent inputs. Optional news CSV columns are `ticker,published_at,headline` and optionally `available_at`. Supply timezone-aware timestamps, including the actual arrival time when known. For date-only custom news, supply a conservative end-of-day availability timestamp. Omit `--news` for a price-only input to the multimodal model. To exclude only the latest day's news, keep earlier news rows in the CSV. Use `--as-of YYYY-MM-DD` for historical replay. The result gives the forecast close, three target dates, up probabilities and thresholded directions.

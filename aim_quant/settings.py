@@ -5,7 +5,7 @@ from tempfile import NamedTemporaryFile
 
 HISTORY = 100
 HORIZONS = (1, 5, 10)
-TICKERS = ("NVDA", "NFLX", "PFE", "CAT")
+TICKERS = ("QCOM", "NFLX", "PFE", "CAT")
 START = "2017-01-03"
 END = "2020-06-10"
 TRAIN_END = "2018-12-31"

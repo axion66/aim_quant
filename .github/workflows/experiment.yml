@@ -32,7 +32,7 @@ jobs:
       - name: Train a matched price-only model
         run: python -m aim_quant.train --run runs/prices --epochs 3 --threads 2 --price-only
       - name: Verify checkpoint inference
-        run: python -m aim_quant.predict --run runs/fusion --ticker NVDA > runs/example.json
+        run: python -m aim_quant.predict --run runs/fusion --ticker QCOM > runs/example.json
       - name: Write results to the run summary
         run: python scripts/summary.py >> "$GITHUB_STEP_SUMMARY"
       - name: Save model weights, forecasts and training curves
